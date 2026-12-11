@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react'
+import { NoteDropConfirmation } from './NoteDropConfirmation'
 import {
   COMPLAINT_CATEGORIES,
   SUGGESTION_CATEGORY_PRESETS,
@@ -360,6 +361,8 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
     return (
       <div className="mx-auto w-full max-w-2xl py-8 sm:py-12 animate-reveal">
         <div className="border-2 border-[#141312] bg-[#FAF7F0] p-7 sm:p-10 shadow-[6px_6px_0px_#141312] text-center">
+          <NoteDropConfirmation className="mx-auto mb-3 h-36 w-auto" />
+
           <span className="inline-block -rotate-2 bg-[#F7D336] px-3.5 py-1 font-editorial text-sm font-black text-[#141312]">
             Dropped into the box!
           </span>

@@ -238,6 +238,49 @@
   transform: translate(-3px, 7px);
 }
 
+@keyframes confirmNoteFall {
+  0% {
+    opacity: 0;
+    transform: translate(-10px, -68px) rotate(-10deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-4px, -48px) rotate(-5deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(0px, 6px) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 28px) rotate(1deg);
+  }
+}
+
+@keyframes confirmBoxSettle {
+  0%, 62% {
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(4px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.animate-confirm-note {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: confirmNoteFall 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.animate-confirm-box {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: confirmBoxSettle 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-float-alt,
@@ -251,7 +294,9 @@
   .animate-modal-card,
   .animate-box-enter,
   .animate-burst-pop,
-  .animate-note-slot {
+  .animate-note-slot,
+  .animate-confirm-note,
+  .animate-confirm-box {
     animation: none;
   }
   .complaint-box-interactive,
