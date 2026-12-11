@@ -13,6 +13,10 @@
 }
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     font-family: var(--font-sans);
@@ -76,16 +80,14 @@
 @keyframes revealSection {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-reveal {
-  animation: revealSection 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: revealSection 0.2s ease-out both;
 }
 
 @keyframes pageEnter {
