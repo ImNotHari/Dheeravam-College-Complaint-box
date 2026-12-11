@@ -36,9 +36,9 @@ export function App() {
 
   return (
     <div className="paper-grain min-h-screen bg-[#F6F3EC] text-[#141312] flex flex-col">
-      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-between px-6 py-6 sm:px-10 sm:py-8 md:px-14 lg:px-16">
-        {/* Top Navigation Header */}
-        <header className="flex items-center justify-between border-b-[1.75px] border-[#1A1918] pb-3.5">
+      {/* Top Navigation Header — Full Width */}
+      <header className="w-full border-b-[1.75px] border-[#1A1918] px-6 py-4 sm:px-10 sm:py-5 md:px-14 lg:px-16">
+        <div className="flex w-full items-center justify-between">
           <button
             type="button"
             onClick={() => navigateTo('landing')}
@@ -63,7 +63,10 @@ export function App() {
               </button>
             )}
           </div>
-        </header>
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-between px-6 py-6 sm:px-10 sm:py-8 md:px-14 lg:px-16">
 
         {/* Main Content: Landing Hero OR Dynamic Progressive Submission Form */}
         {view === 'landing' ? (
