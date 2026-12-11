@@ -18,6 +18,28 @@ The submission form reveals each section only after the previous step is answere
 
 The "Check a note" modal looks up any submitted code in browser `localStorage` and includes two sample codes (`GECI-1995` and `GECI-2026`) so the status view can be tested right away.
 
+## Screenshots
+
+Landing page with the Dheeravam header, hero actions, and complaint box illustration:
+
+![Landing page](docs/screenshots/01-landing.png)
+
+Progressive form showing category selection, the custom "Not found your category?" input under Other, subject, and description:
+
+![Progressive submission form](docs/screenshots/02-form-progressive.png)
+
+Review screen before accepting the declaration:
+
+![Review screen](docs/screenshots/03-review.png)
+
+Confirmation view with the generated tracking code after the note drops into the box:
+
+![Submission confirmed](docs/screenshots/04-confirmed.png)
+
+Status lookup modal displaying a submitted note:
+
+![Check status modal](docs/screenshots/05-check-status.png)
+
 ## Form control flow
 
 ```mermaid
