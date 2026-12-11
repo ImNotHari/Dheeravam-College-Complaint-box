@@ -851,6 +851,16 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                         )
                       })}
                     </div>
+
+                    {category === 'Other' && (
+                      <input
+                        type="text"
+                        value={subcategory}
+                        onChange={(e) => setSubcategory(e.target.value)}
+                        placeholder="Specify what your complaint is about..."
+                        className="mt-3 w-full border-2 border-[#141312] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#8A837A] focus:outline-none focus:ring-2 focus:ring-[#EA3B28]"
+                      />
+                    )}
                   </div>
                 )}
               </>
