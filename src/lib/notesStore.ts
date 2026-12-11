@@ -1,6 +1,6 @@
 export type SubmissionType = 'complaint' | 'suggestion'
 
-export type PrivacyPreference = 'anonymous' | 'confidential' | 'identified'
+export type PrivacyPreference = 'anonymous' | 'confidential'
 
 export type NoteStatus = 'Received' | 'Under Review' | 'Action Taken'
 

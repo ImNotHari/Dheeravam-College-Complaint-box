@@ -93,8 +93,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
 
   const privacyResolved =
     privacy === 'anonymous' ||
-    privacy === 'confidential' ||
-    (privacy === 'identified' &&
+    (privacy === 'confidential' &&
       fullName.trim().length > 0 &&
       registerNumber.trim().length > 0)
 
@@ -195,35 +194,35 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
       issues.push({
         fieldId: 'step-privacy',
         label: 'Privacy Preference',
-        message: 'Select Anonymous, Confidential, or Identified.',
+        message: 'Select Anonymous or Confidential.',
       })
-    } else if (privacy === 'identified') {
+    } else if (privacy === 'confidential') {
       if (!fullName.trim()) {
         issues.push({
           fieldId: 'step-privacy',
           label: 'Student Full Name',
-          message: 'Full name is required for Identified submissions.',
+          message: 'Full name is required for Confidential submissions.',
         })
       }
       if (!registerNumber.trim()) {
         issues.push({
           fieldId: 'step-privacy',
           label: 'Register / Admission No.',
-          message: 'Register number is required for Identified submissions.',
+          message: 'Register number is required for Confidential submissions.',
         })
       }
       if (!departmentAndSemester.trim()) {
         issues.push({
           fieldId: 'step-privacy',
           label: 'Department & Semester',
-          message: 'Department and semester are required for Identified submissions.',
+          message: 'Department and semester are required for Confidential submissions.',
         })
       }
       if (!contact.trim()) {
         issues.push({
           fieldId: 'step-privacy',
           label: 'Contact Info',
-          message: 'Email or phone is required for Identified submissions.',
+          message: 'Email or phone is required for Confidential submissions.',
         })
       }
     }
@@ -576,19 +575,12 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   Identity details skipped — 100% anonymous.
                 </p>
               )}
-              {(privacy === 'confidential' || privacy === 'identified') && (
+              {privacy === 'confidential' && (
                 <div className="mt-1.5 space-y-0.5 text-sm text-[#141312]">
                   {fullName && <p>Name: {fullName}</p>}
                   {registerNumber && <p>Reg. No.: {registerNumber}</p>}
                   {departmentAndSemester && <p>Dept / Sem: {departmentAndSemester}</p>}
                   {contact && <p>Contact: {contact}</p>}
-                  {privacy === 'confidential' &&
-                    !fullName &&
-                    !registerNumber &&
-                    !departmentAndSemester &&
-                    !contact && (
-                      <p className="text-xs text-[#57514A]">No optional identity details added.</p>
-                    )}
                 </div>
               )}
             </div>
@@ -1089,7 +1081,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
               How private should this submission be?
             </h2>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(
                 [
                   {
@@ -1101,14 +1093,8 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   {
                     id: 'confidential',
                     title: 'Confidential',
-                    badge: 'Optional info',
-                    desc: 'Optionally share contact details — visible only to Union Core.',
-                  },
-                  {
-                    id: 'identified',
-                    title: 'Identified',
-                    badge: 'Full details',
-                    desc: 'Include your student details for direct follow-up & formal action.',
+                    badge: 'Union Core only',
+                    desc: 'Share your student details for direct follow-up & formal action — kept strictly confidential to Union Core.',
                   },
                 ] as const
               ).map((option) => {
@@ -1154,18 +1140,16 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
               </div>
             )}
 
-            {/* P: Confidential (Optional) OR Q: Identified (Required) */}
-            {(privacy === 'confidential' || privacy === 'identified') && (
+            {/* P: Confidential (Student Details — Kept confidential to Union Core) */}
+            {privacy === 'confidential' && (
               <div className="mt-5 border-t-2 border-dashed border-[#141312]/20 pt-5 animate-reveal">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#141312]">
-                  {privacy === 'confidential'
-                    ? 'Optional Identity Details (Kept strictly confidential)'
-                    : 'Student Details (Required for Identified submissions)'}
+                  Student Details (Kept confidential — used for direct follow-up)
                 </p>
                 <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-[#141312]">
-                      Full Name {privacy === 'identified' && <span className="text-[#EA3B28]">*</span>}
+                      Full Name <span className="text-[#EA3B28]">*</span>
                     </label>
                     <input
                       type="text"
@@ -1177,8 +1161,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#141312]">
-                      Register / Admission No.{' '}
-                      {privacy === 'identified' && <span className="text-[#EA3B28]">*</span>}
+                      Register / Admission No. <span className="text-[#EA3B28]">*</span>
                     </label>
                     <input
                       type="text"
@@ -1190,8 +1173,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#141312]">
-                      Department &amp; Semester{' '}
-                      {privacy === 'identified' && <span className="text-[#EA3B28]">*</span>}
+                      Department &amp; Semester <span className="text-[#EA3B28]">*</span>
                     </label>
                     <input
                       type="text"
@@ -1203,8 +1185,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#141312]">
-                      Contact Email or Phone{' '}
-                      {privacy === 'identified' && <span className="text-[#EA3B28]">*</span>}
+                      Contact Email or Phone <span className="text-[#EA3B28]">*</span>
                     </label>
                     <input
                       type="text"
