@@ -692,10 +692,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
       {/* Top Form Heading & Live Progress */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="inline-block -rotate-2 bg-[#F7D336] px-3 py-0.5 font-editorial text-xs font-black text-[#141312]">
-            Dheeravan Union Box
-          </span>
-          <h1 className="mt-2 font-editorial text-3xl sm:text-4xl font-black tracking-tight text-[#141312]">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-black tracking-tight text-[#141312]">
             Drop a Note
           </h1>
           <p className="mt-1 text-sm text-[#4A453F]">
