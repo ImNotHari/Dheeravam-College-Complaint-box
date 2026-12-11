@@ -36,6 +36,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
   // D / E / F: Category & Subcategory
   const [category, setCategory] = useState('')
   const [subcategory, setSubcategory] = useState('')
+  const [showCustomOtherInput, setShowCustomOtherInput] = useState(false)
 
   // G / H: Subject
   const [subject, setSubject] = useState('')
@@ -810,6 +811,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                         onClick={() => {
                           setCategory(cat)
                           setSubcategory('')
+                          setShowCustomOtherInput(false)
                         }}
                         className={`border-2 border-[#141312] px-3.5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                           active
@@ -834,12 +836,15 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(COMPLAINT_CATEGORIES[category] ?? []).map((sub) => {
-                        const active = subcategory === sub
+                        const active = !showCustomOtherInput && subcategory === sub
                         return (
                           <button
                             key={sub}
                             type="button"
-                            onClick={() => setSubcategory(sub)}
+                            onClick={() => {
+                              setShowCustomOtherInput(false)
+                              setSubcategory(sub)
+                            }}
                             className={`border-[1.75px] border-[#141312] px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                               active
                                 ? 'bg-[#F7D336] text-[#141312] shadow-[2px_2px_0px_#141312]'
@@ -850,15 +855,35 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                           </button>
                         )
                       })}
+
+                      {category === 'Other' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCustomOtherInput(true)
+                            if ((COMPLAINT_CATEGORIES.Other ?? []).includes(subcategory)) {
+                              setSubcategory('')
+                            }
+                          }}
+                          className={`border-[1.75px] border-dashed border-[#141312] px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                            showCustomOtherInput
+                              ? 'bg-[#F7D336] text-[#141312] shadow-[2px_2px_0px_#141312]'
+                              : 'bg-white text-[#141312] hover:bg-[#F6F3EC]'
+                          }`}
+                        >
+                          Not found your category?
+                        </button>
+                      )}
                     </div>
 
-                    {category === 'Other' && (
+                    {category === 'Other' && showCustomOtherInput && (
                       <input
                         type="text"
+                        autoFocus
                         value={subcategory}
                         onChange={(e) => setSubcategory(e.target.value)}
                         placeholder="Specify what your complaint is about..."
-                        className="mt-3 w-full border-2 border-[#141312] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#8A837A] focus:outline-none focus:ring-2 focus:ring-[#EA3B28]"
+                        className="mt-3 w-full border-2 border-[#141312] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#8A837A] focus:outline-none focus:ring-2 focus:ring-[#EA3B28] animate-reveal"
                       />
                     )}
                   </div>
