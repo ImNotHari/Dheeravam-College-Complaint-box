@@ -17,9 +17,9 @@ export const NoteDropConfirmation: React.FC<NoteDropConfirmationProps> = ({
       aria-label="Note falling into the red complaint box"
     >
       <defs>
-        {/* Clip the falling note at the slot mouth so it disappears inside the box */}
+        {/* Clip along the exact front edge of the slot (90,99 -> 158,112) */}
         <clipPath id="confirm-slot-clip">
-          <path d="M20 0 H240 V118 L186 128 L94 112 L20 112 Z" />
+          <path d="M20 0 H220 V112 L158 111 L90 98 L20 98 Z" />
         </clipPath>
       </defs>
 
@@ -94,18 +94,18 @@ export const NoteDropConfirmation: React.FC<NoteDropConfirmationProps> = ({
           strokeLinejoin="round"
         />
 
-        {/* Falling Note (clipped above the slot line so it drops inside) */}
+        {/* Falling Note (clipped at the exact slot mouth so it drops completely inside) */}
         <g clipPath="url(#confirm-slot-clip)">
           <g className="animate-confirm-note">
             <path
-              d="M108 64 L154 78 L142 122 L96 108 Z"
+              d="M110 46 L152 57 L142 98 L100 87 Z"
               fill="#FAF7F0"
               stroke="#181615"
               strokeWidth="2.4"
               strokeLinejoin="round"
             />
             <path
-              d="M113 78 L142 87 M109 88 L138 97 M105 98 L131 106"
+              d="M115 59 L142 66 M112 69 L139 76 M109 79 L133 85"
               stroke="#181615"
               strokeWidth="1.9"
               strokeLinecap="round"
