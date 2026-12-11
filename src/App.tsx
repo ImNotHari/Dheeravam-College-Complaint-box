@@ -124,7 +124,7 @@ export function App() {
                   className="group inline-flex items-center gap-2 text-[15.5px] sm:text-[16.5px] font-bold text-[#141312] cursor-pointer focus:outline-none"
                 >
                   <span className="relative inline-block pb-1">
-                    Check a note
+                    Check status
                     {/* Hand-drawn slightly curved underline */}
                     <svg
                       viewBox="0 0 110 8"
