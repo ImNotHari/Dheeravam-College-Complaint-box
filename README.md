@@ -18,6 +18,59 @@ The submission form reveals each section only after the previous step is answere
 
 The "Check a note" modal looks up any submitted code in browser `localStorage` and includes two sample codes (`GECI-1995` and `GECI-2026`) so the status view can be tested right away.
 
+## Form control flow
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[Select Submission Type]
+
+    B --> C{Complaint or Suggestion?}
+
+    C -->|Complaint| D[Select Complaint Category]
+    C -->|Suggestion| E[Enter Suggestion Category]
+
+    D --> F[Select Subcategory]
+    F --> F2{Other: Not found your category?}
+    F2 -->|Yes| F3[Enter Custom Category Text]
+    F2 -->|No| G[Enter Subject]
+    F3 --> G
+    E --> H[Enter Suggestion Subject]
+
+    G --> I[Enter Description]
+    H --> I
+
+    I --> J{Related to a Person or Department?}
+    J -->|Yes| K[Enter Person or Department Details]
+    J -->|No| L[Skip]
+    K --> M[Select Privacy Preference]
+    L --> M
+
+    M --> N{Privacy Preference}
+    N -->|Anonymous| O[Skip Identity Details]
+    N -->|Confidential| Q[Enter Student Details for Union Core]
+
+    O --> R{Evidence Available?}
+    Q --> R
+
+    R -->|Yes| S[Upload Supporting Files]
+    R -->|No| T[Skip File Upload]
+
+    S --> U[Enter Expected Action]
+    T --> U
+
+    U --> V[Review Submitted Information]
+    V --> W{All Required Fields Valid?}
+
+    W -->|No| X[Jump to and Fix Missing Fields]
+    X --> V
+
+    W -->|Yes| Y[Accept Declaration]
+    Y --> Z[Submit Form]
+
+    Z --> AA[Display Confirmation and Tracking Code]
+    AA --> AB([End])
+```
+
 ## Tech stack
 
 - React 19 and TypeScript
