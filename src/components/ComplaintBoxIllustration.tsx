@@ -14,7 +14,7 @@ export const ComplaintBoxIllustration: React.FC<ComplaintBoxIllustrationProps> =
       xmlns="http://www.w3.org/2000/svg"
       className={`overflow-visible ${className}`}
       role="img"
-      aria-label="Hand-drawn red Dheeravan Union complaint box with floating notes, envelope, pencil, and paper airplane"
+      aria-label="Hand-drawn red Dheeravam Union complaint box with floating notes, envelope, pencil, and paper airplane"
     >
       {/* Subtle drop shadow under the box */}
       <path

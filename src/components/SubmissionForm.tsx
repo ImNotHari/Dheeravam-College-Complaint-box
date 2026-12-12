@@ -4,6 +4,7 @@ import {
   COMPLAINT_CATEGORIES,
   SUGGESTION_CATEGORY_PRESETS,
   createSubmission,
+  uploadEvidenceFiles,
   type ComplaintNote,
   type PrivacyPreference,
   type SubmissionType,
@@ -61,6 +62,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
   // R / S / T: Evidence
   const [evidenceAvailable, setEvidenceAvailable] = useState<boolean | null>(null)
   const [evidenceFiles, setEvidenceFiles] = useState<UploadedEvidence[]>([])
+  const [rawEvidenceFiles, setRawEvidenceFiles] = useState<File[]>([])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // U: Expected Action
@@ -72,6 +74,8 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
   const [submittedNote, setSubmittedNote] = useState<ComplaintNote | null>(null)
   const [copied, setCopied] = useState(false)
   const [showInlineErrors, setShowInlineErrors] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   // Progressive reveal flags following the flowchart dynamically
   const showCategoryStep = submissionType !== null
@@ -282,15 +286,18 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
 
   const handleFilesAdded = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
-    const incoming: UploadedEvidence[] = Array.from(fileList).map((f) => ({
+    const files = Array.from(fileList)
+    const incoming: UploadedEvidence[] = files.map((f) => ({
       name: f.name,
       size: f.size,
       type: f.type || 'application/octet-stream',
     }))
+    setRawEvidenceFiles((prev) => [...prev, ...files])
     setEvidenceFiles((prev) => [...prev, ...incoming])
   }
 
   const handleRemoveFile = (index: number) => {
+    setRawEvidenceFiles((prev) => prev.filter((_, i) => i !== index))
     setEvidenceFiles((prev) => prev.filter((_, i) => i !== index))
   }
 
@@ -308,41 +315,56 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleSubmitFinal = () => {
-    if (!isFormValid || !declarationAccepted || !submissionType || !privacy) return
+  const handleSubmitFinal = async () => {
+    if (!isFormValid || !declarationAccepted || !submissionType || !privacy || isSubmitting) return
 
-    const created = createSubmission({
-      submissionType,
-      category: category.trim(),
-      subcategory: submissionType === 'complaint' ? subcategory.trim() : undefined,
-      subject: subject.trim(),
-      description: description.trim(),
-      relatedToPersonOrDept: Boolean(relatedToPersonOrDept),
-      personOrDeptDetails: relatedToPersonOrDept
-        ? {
-            departmentOrOffice: departmentOrOffice.trim(),
-            personNameOrRole: personNameOrRole.trim(),
-            location: location.trim(),
-          }
-        : undefined,
-      privacy,
-      identityDetails:
-        privacy === 'anonymous'
-          ? undefined
-          : {
-              fullName: fullName.trim() || undefined,
-              registerNumber: registerNumber.trim() || undefined,
-              departmentAndSemester: departmentAndSemester.trim() || undefined,
-              contact: contact.trim() || undefined,
-            },
-      evidenceAvailable: Boolean(evidenceAvailable),
-      evidenceFiles: evidenceAvailable ? evidenceFiles : [],
-      expectedAction: expectedAction.trim(),
-    })
+    setIsSubmitting(true)
+    setSubmitError(null)
+    try {
+      const uploadedFiles =
+        evidenceAvailable && rawEvidenceFiles.length > 0
+          ? await uploadEvidenceFiles(rawEvidenceFiles)
+          : []
 
-    setSubmittedNote(created)
-    setMode('confirmed')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+      const created = await createSubmission({
+        submissionType,
+        category: category.trim(),
+        subcategory: submissionType === 'complaint' ? subcategory.trim() : undefined,
+        subject: subject.trim(),
+        description: description.trim(),
+        relatedToPersonOrDept: Boolean(relatedToPersonOrDept),
+        personOrDeptDetails: relatedToPersonOrDept
+          ? {
+              departmentOrOffice: departmentOrOffice.trim(),
+              personNameOrRole: personNameOrRole.trim(),
+              location: location.trim(),
+            }
+          : undefined,
+        privacy,
+        identityDetails:
+          privacy === 'anonymous'
+            ? undefined
+            : {
+                fullName: fullName.trim() || undefined,
+                registerNumber: registerNumber.trim() || undefined,
+                departmentAndSemester: departmentAndSemester.trim() || undefined,
+                contact: contact.trim() || undefined,
+              },
+        evidenceAvailable: Boolean(evidenceAvailable),
+        evidenceFiles: uploadedFiles,
+        expectedAction: expectedAction.trim(),
+      })
+
+      setSubmittedNote(created)
+      setMode('confirmed')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Could not submit your note. Please try again.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleCopyCode = async () => {
@@ -373,7 +395,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
           <p className="mx-auto mt-3 max-w-md text-sm sm:text-base text-[#3E3A36]">
             Your{' '}
             <span className="font-bold text-[#141312]">{submittedNote.submissionType}</span> has
-            been logged with the Dheeravan Student Union under{' '}
+            been logged with the Dheeravam Student Union under{' '}
             <span className="font-bold capitalize text-[#141312]">{submittedNote.privacy}</span>{' '}
             privacy.
           </p>
@@ -653,30 +675,40 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
               />
               <span className="text-sm leading-relaxed text-[#141312]">
                 <strong>Declaration:</strong> I confirm that the information provided above is true
-                to the best of my knowledge and submitted in good faith for review by the Dheeravan
+                to the best of my knowledge and submitted in good faith for review by the Dheeravam
                 Student Union.
               </span>
             </label>
 
+            {submitError && (
+              <div
+                role="alert"
+                className="mt-4 border-2 border-[#141312] bg-[#FDE4E1] px-4 py-3 text-xs font-bold text-[#141312]"
+              >
+                {submitError}
+              </div>
+            )}
+
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setMode('form')}
-                className="px-4 py-2.5 text-sm font-bold text-[#3E3A36] hover:text-[#141312] cursor-pointer"
+                className="px-4 py-2.5 text-sm font-bold text-[#3E3A36] hover:text-[#141312] disabled:opacity-50 cursor-pointer"
               >
                 ← Back to Edit
               </button>
               <button
                 type="button"
-                disabled={!declarationAccepted}
+                disabled={!declarationAccepted || isSubmitting}
                 onClick={handleSubmitFinal}
                 className={`inline-flex items-center gap-2 border-2 border-[#141312] px-7 py-3 text-sm font-bold transition-all ${
-                  declarationAccepted
+                  declarationAccepted && !isSubmitting
                     ? 'bg-[#EA3B28] text-white shadow-[4px_4px_0px_#141312] hover:translate-x-[1.5px] hover:translate-y-[1.5px] hover:shadow-[2.5px_2.5px_0px_#141312] cursor-pointer'
                     : 'bg-[#D9D3C7] text-[#7D776E] cursor-not-allowed'
                 }`}
               >
-                <span>Submit to Complaint Box</span>
+                <span>{isSubmitting ? 'Submitting...' : 'Submit to Complaint Box'}</span>
                 <span aria-hidden="true">→</span>
               </button>
             </div>
@@ -1231,6 +1263,7 @@ export const SubmissionForm: React.FC<SubmissionFormProps> = ({
                 onClick={() => {
                   setEvidenceAvailable(false)
                   setEvidenceFiles([])
+                  setRawEvidenceFiles([])
                 }}
                 className={`border-2 border-[#141312] px-5 py-2 text-sm font-bold transition-all cursor-pointer ${
                   evidenceAvailable === false

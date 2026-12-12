@@ -15,16 +15,33 @@ export const CheckNoteModal: React.FC<CheckNoteModalProps> = ({
   const [query, setQuery] = useState(initialCode)
   const [result, setResult] = useState<ComplaintNote | null>(null)
   const [searched, setSearched] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [lookupError, setLookupError] = useState<string | null>(null)
+
+  const performLookup = async (code: string) => {
+    setIsLoading(true)
+    setLookupError(null)
+    try {
+      const found = await findNoteByCode(code)
+      setResult(found ?? null)
+      setSearched(true)
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : 'Unable to look up note right now.')
+      setResult(null)
+      setSearched(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   useEffect(() => {
     if (isOpen && initialCode) {
       setQuery(initialCode)
-      const found = findNoteByCode(initialCode)
-      setResult(found ?? null)
-      setSearched(true)
+      void performLookup(initialCode)
     } else if (!isOpen) {
       setSearched(false)
       setResult(null)
+      setLookupError(null)
       setQuery('')
     }
   }, [isOpen, initialCode])
@@ -33,15 +50,12 @@ export const CheckNoteModal: React.FC<CheckNoteModalProps> = ({
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    const found = findNoteByCode(query)
-    setResult(found ?? null)
-    setSearched(true)
+    void performLookup(query)
   }
 
   const quickLookup = (code: string) => {
     setQuery(code)
-    setResult(findNoteByCode(code) ?? null)
-    setSearched(true)
+    void performLookup(code)
   }
 
   return (
@@ -85,9 +99,10 @@ export const CheckNoteModal: React.FC<CheckNoteModalProps> = ({
           />
           <button
             type="submit"
-            className="border-2 border-[#141312] bg-[#EA3B28] px-5 py-2.5 text-sm font-bold text-white shadow-[3px_3px_0px_#141312] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] cursor-pointer"
+            disabled={isLoading}
+            className="border-2 border-[#141312] bg-[#EA3B28] px-5 py-2.5 text-sm font-bold text-white shadow-[3px_3px_0px_#141312] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] disabled:opacity-60 cursor-pointer"
           >
-            Track →
+            {isLoading ? 'Tracking...' : 'Track →'}
           </button>
         </form>
 
@@ -107,7 +122,9 @@ export const CheckNoteModal: React.FC<CheckNoteModalProps> = ({
 
         {searched && (
           <div className="mt-5 border-2 border-[#141312] bg-[#FAF7F0] p-4">
-            {result ? (
+            {lookupError ? (
+              <p className="text-sm font-medium text-[#EA3B28]">{lookupError}</p>
+            ) : result ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -163,7 +180,7 @@ export const CheckNoteModal: React.FC<CheckNoteModalProps> = ({
                 {result.unionReply && (
                   <div className="border-t-2 border-dashed border-[#141312]/25 pt-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#EA3B28]">
-                      Dheeravan Union Response
+                      Dheeravam Union Response
                     </p>
                     <p className="mt-1 text-sm text-[#2A2724]">{result.unionReply}</p>
                   </div>

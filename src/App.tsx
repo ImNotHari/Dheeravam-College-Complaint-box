@@ -2,31 +2,82 @@ import { useEffect, useRef, useState } from 'react'
 import { ComplaintBoxIllustration } from './components/ComplaintBoxIllustration'
 import { SubmissionForm } from './components/SubmissionForm'
 import { CheckNoteModal } from './components/CheckNoteModal'
+import { AdminDashboard } from './components/AdminDashboard'
+import { AdminLogin } from './components/AdminLogin'
+import { supabase } from './lib/supabase'
+import { signOutAdmin } from './lib/notesStore'
 import dheeravanLogo from './assets/dheeravan-logo.png'
 
+type AppView = 'landing' | 'form' | 'login' | 'admin'
+
+function getInitialView(): AppView {
+  if (typeof window === 'undefined') return 'landing'
+  const path = window.location.pathname.replace(/\/+$/, '')
+  if (path === '/admin') return 'admin'
+  if (path === '/login') return 'login'
+  return 'landing'
+}
+
 export function App() {
-  const [view, setView] = useState<'landing' | 'form'>('landing')
+  const [view, setView] = useState<AppView>(getInitialView)
+  const [isAdminAuthed, setIsAdminAuthed] = useState<boolean>(false)
   const [transitionState, setTransitionState] = useState<'idle' | 'exiting'>('idle')
   const [isCheckOpen, setIsCheckOpen] = useState(false)
   const [checkCode, setCheckCode] = useState('')
   const navTimeoutRef = useRef<number | null>(null)
 
   useEffect(() => {
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) {
+        setIsAdminAuthed(Boolean(data.session))
+      }
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAdminAuthed(Boolean(session))
+    })
+
+    const handlePopState = () => {
+      setView(getInitialView())
+    }
+    window.addEventListener('popstate', handlePopState)
     return () => {
+      active = false
+      subscription.unsubscribe()
+      window.removeEventListener('popstate', handlePopState)
       if (navTimeoutRef.current !== null) {
         window.clearTimeout(navTimeoutRef.current)
       }
     }
   }, [])
 
-  const navigateTo = (nextView: 'landing' | 'form') => {
+  const navigateTo = (nextView: AppView) => {
     if (nextView === view || transitionState === 'exiting') return
     setTransitionState('exiting')
     navTimeoutRef.current = window.setTimeout(() => {
+      const targetPath =
+        nextView === 'admin' ? '/admin' : nextView === 'login' ? '/login' : '/'
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath)
+      }
       setView(nextView)
       setTransitionState('idle')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }, 230)
+  }
+
+  const handleLoginSuccess = () => {
+    setIsAdminAuthed(true)
+    navigateTo('admin')
+  }
+
+  const handleLogout = async () => {
+    await signOutAdmin()
+    setIsAdminAuthed(false)
+    navigateTo('landing')
   }
 
   const handleOpenCheckWithCode = (code: string) => {
@@ -39,18 +90,29 @@ export function App() {
       {/* Top Navigation Header — Full Width */}
       <header className="w-full border-b-[1.75px] border-[#1A1918] px-6 py-4 sm:px-10 sm:py-5 md:px-14 lg:px-16">
         <div className="flex w-full items-center justify-between">
-          <button
-            type="button"
-            onClick={() => navigateTo('landing')}
-            className="group inline-flex items-center cursor-pointer focus:outline-none"
-            aria-label="Dheeravan GECI Home"
-          >
-            <img
-              src={dheeravanLogo}
-              alt="Dheeravan"
-              className="h-9 sm:h-11 w-auto object-contain mix-blend-multiply transition-opacity duration-200 group-hover:opacity-80"
-            />
-          </button>
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => navigateTo('landing')}
+              className="group inline-flex items-center cursor-pointer focus:outline-none"
+              aria-label="Dheeravam GECI Home"
+            >
+              <img
+                src={dheeravanLogo}
+                alt="Dheeravam"
+                className="h-9 sm:h-11 w-auto object-contain mix-blend-multiply transition-opacity duration-200 group-hover:opacity-80"
+              />
+            </button>
+
+            <div className="hidden sm:flex flex-col border-l border-[#141312]/25 pl-3.5">
+              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#141312]">
+                DHEERAVAM COLLEGE STUDENT UNION
+              </span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#4A453F]">
+                {view === 'admin' || view === 'login' ? 'ADMIN DESK' : 'COMPLAINTBOX'}
+              </span>
+            </div>
+          </div>
 
           <div className="flex items-center gap-5">
             {view === 'form' && (
@@ -60,6 +122,15 @@ export function App() {
                 className="text-[13px] sm:text-[14px] font-bold text-[#4A453F] transition-colors hover:text-[#141312] cursor-pointer"
               >
                 ← Back
+              </button>
+            )}
+            {view === 'admin' && isAdminAuthed && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="text-[13px] sm:text-[14px] font-bold text-[#4A453F] transition-colors hover:text-[#141312] cursor-pointer"
+              >
+                Log Out →
               </button>
             )}
           </div>
@@ -87,7 +158,7 @@ export function App() {
 
               {/* Subtitle */}
               <p className="animate-hero-2 mt-5 sm:mt-6 max-w-[460px] text-[16.5px] sm:text-[18.5px] font-medium leading-[1.55] text-[#282624]">
-                The official Dheeravan Union complaint &amp; idea box. No forms from 1998. Just real
+                The official Dheeravam Union complaint &amp; idea box. No forms from 1998. Just real
                 action.
               </p>
 
@@ -164,7 +235,7 @@ export function App() {
               <ComplaintBoxIllustration className="w-full max-w-[330px] sm:max-w-[390px] lg:max-w-[435px] h-auto" />
             </div>
           </main>
-        ) : (
+        ) : view === 'form' ? (
           <main
             key="form-view"
             className={`flex-1 ${
@@ -176,17 +247,48 @@ export function App() {
               onCheckCode={handleOpenCheckWithCode}
             />
           </main>
+        ) : view === 'login' || (view === 'admin' && !isAdminAuthed) ? (
+          <div
+            key="login-view"
+            className={`flex-1 flex flex-col ${
+              transitionState === 'exiting' ? 'animate-page-exit' : 'animate-page-enter'
+            }`}
+          >
+            <AdminLogin
+              onSuccess={handleLoginSuccess}
+              onBack={() => navigateTo('landing')}
+            />
+          </div>
+        ) : (
+          <div
+            key="admin-view"
+            className={`flex-1 flex flex-col ${
+              transitionState === 'exiting' ? 'animate-page-exit' : 'animate-page-enter'
+            }`}
+          >
+            <AdminDashboard />
+          </div>
         )}
 
         {/* Footer */}
-        <footer className="pt-6 pb-1">
+        <footer className="flex flex-wrap items-center justify-between gap-2 pt-6 pb-1">
           <p className="text-[10.5px] sm:text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#3A3734]">
-            DHEERAVAN STUDENT UNION
+            DHEERAVAM STUDENT UNION
             <span className="mx-1.5">•</span>
             GOVERNMENT ENGINEERING COLLEGE IDUKKI
             <span className="mx-1.5">•</span>
             EST. 1995
           </p>
+
+          {view === 'landing' && (
+            <button
+              type="button"
+              onClick={() => navigateTo(isAdminAuthed ? 'admin' : 'login')}
+              className="text-[11px] font-medium text-[#78726B]/80 transition-colors hover:text-[#141312] cursor-pointer"
+            >
+              Union Login
+            </button>
+          )}
         </footer>
       </div>
 

@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 export type SubmissionType = 'complaint' | 'suggestion'
 
 export type PrivacyPreference = 'anonymous' | 'confidential'
@@ -21,6 +23,7 @@ export interface UploadedEvidence {
   name: string
   size: number
   type: string
+  storagePath?: string
 }
 
 export interface ComplaintNote {
@@ -88,95 +91,213 @@ export const SUGGESTION_CATEGORY_PRESETS: string[] = [
   'Sustainability & Green Campus',
 ]
 
-const STORAGE_KEY = 'dheeravan_geci_notes_v2'
-
-const SEED_NOTES: ComplaintNote[] = [
-  {
-    code: 'GECI-1995',
-    submissionType: 'complaint',
-    category: 'Campus Facilities',
-    subcategory: 'Drinking Water & Washrooms',
-    subject: 'CS Block water cooler filter needs replacement',
-    description:
-      'Water cooler near the CS block ground floor has low flow and tastes metallic since last week.',
-    relatedToPersonOrDept: true,
-    personOrDeptDetails: {
-      departmentOrOffice: 'Campus Maintenance',
-      personNameOrRole: '',
-      location: 'CS Block Ground Floor',
-    },
-    privacy: 'anonymous',
-    evidenceAvailable: false,
-    evidenceFiles: [],
-    expectedAction: 'Replace filter cartridge and sanitize the dispenser.',
-    status: 'Action Taken',
-    createdAt: '2 days ago',
-    unionReply: 'Reported to maintenance — filter was replaced this morning.',
-  },
-  {
-    code: 'GECI-2026',
-    submissionType: 'suggestion',
-    category: 'Library & Academics',
-    subject: 'Extend central library hours during university exams',
-    description:
-      'Keeping the central library open until 9 PM during exam weeks would help hostel and day-scholar students study quietly.',
-    relatedToPersonOrDept: true,
-    personOrDeptDetails: {
-      departmentOrOffice: 'Central Library',
-      personNameOrRole: 'Chief Librarian',
-      location: 'Main Academic Block',
-    },
-    privacy: 'confidential',
-    evidenceAvailable: false,
-    evidenceFiles: [],
-    expectedAction: 'Pilot extended hours (until 9 PM) during upcoming semester exams.',
-    status: 'Under Review',
-    createdAt: 'Yesterday',
-    unionReply: 'Discussing extended hours with the Principal and Librarian this week.',
-  },
-]
-
-function loadNotes(): ComplaintNote[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return SEED_NOTES
-    const parsed = JSON.parse(raw) as ComplaintNote[]
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_NOTES
-  } catch {
-    return SEED_NOTES
-  }
-}
-
-function saveNotes(notes: ComplaintNote[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes))
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 export type NewSubmissionInput = Omit<ComplaintNote, 'code' | 'status' | 'createdAt' | 'unionReply'>
 
-export function createSubmission(input: NewSubmissionInput): ComplaintNote {
-  const existing = loadNotes()
-  let code = `GECI-${Math.floor(1000 + Math.random() * 9000)}`
-  while (existing.some((n) => n.code === code)) {
-    code = `GECI-${Math.floor(1000 + Math.random() * 9000)}`
-  }
-
-  const note: ComplaintNote = {
-    ...input,
-    code,
-    status: 'Received',
-    createdAt: 'Just now',
-  }
-
-  saveNotes([note, ...existing])
-  return note
+interface DbNoteRow {
+  code: string
+  submission_type: SubmissionType
+  category: string
+  subcategory: string | null
+  subject: string
+  description: string
+  related_to_person_or_dept: boolean
+  person_or_dept_details: PersonOrDeptDetails | null
+  privacy: PrivacyPreference
+  identity_details?: Partial<StudentIdentityDetails> | null
+  evidence_available: boolean
+  evidence_files: UploadedEvidence[] | null
+  expected_action: string
+  status: NoteStatus
+  union_reply: string | null
+  created_at: string
 }
 
-export function findNoteByCode(rawCode: string): ComplaintNote | undefined {
+function formatRelativeTimestamp(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+
+  const diffMs = Date.now() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+
+  const now = new Date()
+  const isSameDay = date.toDateString() === now.toDateString()
+  if (isSameDay) {
+    return `Today, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  }
+
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `Yesterday, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  }
+
+  const diffDays = Math.floor(diffMs / 86400000)
+  if (diffDays < 7) return `${diffDays} days ago`
+
+  return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function mapDbRowToNote(row: DbNoteRow): ComplaintNote {
+  return {
+    code: row.code,
+    submissionType: row.submission_type,
+    category: row.category,
+    subcategory: row.subcategory ?? undefined,
+    subject: row.subject,
+    description: row.description,
+    relatedToPersonOrDept: row.related_to_person_or_dept,
+    personOrDeptDetails: row.person_or_dept_details ?? undefined,
+    privacy: row.privacy,
+    identityDetails: row.identity_details ?? undefined,
+    evidenceAvailable: row.evidence_available,
+    evidenceFiles: Array.isArray(row.evidence_files) ? row.evidence_files : [],
+    expectedAction: row.expected_action,
+    status: row.status,
+    createdAt: formatRelativeTimestamp(row.created_at),
+    unionReply: row.union_reply ?? undefined,
+  }
+}
+
+export async function uploadEvidenceFiles(files: File[]): Promise<UploadedEvidence[]> {
+  if (files.length === 0) return []
+
+  const uploaded: UploadedEvidence[] = []
+  for (const file of files) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const storagePath = `${crypto.randomUUID()}/${safeName}`
+    const { error } = await supabase.storage.from('evidence').upload(storagePath, file, {
+      contentType: file.type || 'application/octet-stream',
+      upsert: false,
+    })
+
+    if (error) {
+      throw new Error(`Failed to upload "${file.name}": ${error.message}`)
+    }
+
+    uploaded.push({
+      name: file.name,
+      size: file.size,
+      type: file.type || 'application/octet-stream',
+      storagePath,
+    })
+  }
+
+  return uploaded
+}
+
+export async function getEvidenceSignedUrl(storagePath: string): Promise<string | null> {
+  const { data, error } = await supabase.storage
+    .from('evidence')
+    .createSignedUrl(storagePath, 3600)
+
+  if (error || !data?.signedUrl) {
+    return null
+  }
+  return data.signedUrl
+}
+
+export async function createSubmission(input: NewSubmissionInput): Promise<ComplaintNote> {
+  const { data, error } = await supabase.rpc('submit_complaint_note', {
+    p_submission_type: input.submissionType,
+    p_category: input.category,
+    p_subcategory: input.subcategory ?? null,
+    p_subject: input.subject,
+    p_description: input.description,
+    p_related_to_person_or_dept: input.relatedToPersonOrDept,
+    p_person_or_dept_details: input.personOrDeptDetails ?? null,
+    p_privacy: input.privacy,
+    p_identity_details: input.privacy === 'confidential' ? (input.identityDetails ?? null) : null,
+    p_evidence_available: input.evidenceAvailable,
+    p_evidence_files: input.evidenceFiles,
+    p_expected_action: input.expectedAction,
+  })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const row = Array.isArray(data) ? (data[0] as DbNoteRow | undefined) : (data as DbNoteRow | null)
+  if (!row) {
+    throw new Error('Submission succeeded but no note record was returned.')
+  }
+
+  return mapDbRowToNote(row)
+}
+
+export async function findNoteByCode(rawCode: string): Promise<ComplaintNote | undefined> {
   const normalized = rawCode.trim().toUpperCase()
   if (!normalized) return undefined
-  return loadNotes().find((n) => n.code.toUpperCase() === normalized)
+
+  const { data, error } = await supabase.rpc('lookup_note_by_code', {
+    p_code: normalized,
+  })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const row = Array.isArray(data) ? (data[0] as DbNoteRow | undefined) : (data as DbNoteRow | null)
+  return row ? mapDbRowToNote(row) : undefined
+}
+
+export async function getAllNotes(): Promise<ComplaintNote[]> {
+  const { data, error } = await supabase
+    .from('complaint_notes')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return (data as DbNoteRow[]).map(mapDbRowToNote)
+}
+
+export async function updateNoteStatus(
+  code: string,
+  status: NoteStatus,
+  unionReply?: string,
+): Promise<ComplaintNote | undefined> {
+  const normalized = code.trim().toUpperCase()
+  const trimmedReply = unionReply?.trim()
+
+  const { data, error } = await supabase
+    .from('complaint_notes')
+    .update({
+      status,
+      union_reply: trimmedReply ? trimmedReply : null,
+    })
+    .eq('code', normalized)
+    .select('*')
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data ? mapDbRowToNote(data as DbNoteRow) : undefined
+}
+
+export async function signInAdmin(usernameOrEmail: string, password: string): Promise<void> {
+  const trimmed = usernameOrEmail.trim().toLowerCase()
+  const email = trimmed.includes('@')
+    ? trimmed
+    : trimmed === 'admin1234'
+      ? 'admin@dheeravam.geci'
+      : `${trimmed}@dheeravam.geci`
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+
+  if (error) {
+    throw new Error('Invalid union credentials. Please check your ID and password.')
+  }
+}
+
+export async function signOutAdmin(): Promise<void> {
+  await supabase.auth.signOut()
 }

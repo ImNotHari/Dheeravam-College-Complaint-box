@@ -1,6 +1,6 @@
-# Design System: Dheeravan College Complaint Box
+# Design System: Dheeravam College Complaint Box
 
-This document describes the visual language, color tokens, typography, layout structure, and component patterns used in the Dheeravan Student Union complaint and idea box web application.
+This document describes the visual language, color tokens, typography, layout structure, and component patterns used in the Dheeravam Student Union complaint and idea box web application.
 
 ## 1. Visual Direction
 
