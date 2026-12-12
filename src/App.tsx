@@ -276,8 +276,6 @@ export function App() {
             DHEERAVAM STUDENT UNION
             <span className="mx-1.5">•</span>
             GOVERNMENT ENGINEERING COLLEGE IDUKKI
-            <span className="mx-1.5">•</span>
-            EST. 1995
           </p>
 
           {view === 'landing' && (
