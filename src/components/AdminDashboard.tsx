@@ -5,6 +5,7 @@ import {
   updateNoteStatus,
   type ComplaintNote,
   type NoteStatus,
+  type UploadedEvidence,
 } from '../lib/notesStore'
 import { CaseFileAnimation, type FileAnimMode } from './CaseFileAnimation'
 
@@ -34,6 +35,11 @@ function formatFileSize(bytes: number): string {
     return `${Math.round(bytes / 1024)} KB`
   }
   return `${bytes} B`
+}
+
+function isImageAttachment(file: UploadedEvidence): boolean {
+  if (file.type?.toLowerCase().startsWith('image/')) return true
+  return /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(file.name)
 }
 
 export const AdminDashboard: React.FC = () => {
@@ -85,7 +91,32 @@ export const AdminDashboard: React.FC = () => {
   const [sheetPullKey, setSheetPullKey] = useState(1)
   const [isPuttingAway, setIsPuttingAway] = useState(false)
   const [pendingCode, setPendingCode] = useState<string | null>(null)
+  const [previewImage, setPreviewImage] = useState<{
+    name: string
+    size: number
+    url: string | null
+    isLoading: boolean
+    error: string | null
+  } | null>(null)
+  const [previewZoom, setPreviewZoom] = useState(1)
   const switchTimeoutRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!previewImage) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewImage(null)
+      } else if (e.key === '+' || e.key === '=') {
+        setPreviewZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))
+      } else if (e.key === '-') {
+        setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))
+      } else if (e.key === '0') {
+        setPreviewZoom(1)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [previewImage])
 
   useEffect(() => {
     return () => {
@@ -203,9 +234,29 @@ export const AdminDashboard: React.FC = () => {
     }
   }
 
-  const handleOpenEvidence = async (storagePath?: string) => {
-    if (!storagePath) return
-    const url = await getEvidenceSignedUrl(storagePath)
+  const handleOpenEvidence = async (file: UploadedEvidence) => {
+    if (!file.storagePath) return
+    if (isImageAttachment(file)) {
+      setPreviewZoom(1)
+      setPreviewImage({
+        name: file.name,
+        size: file.size,
+        url: null,
+        isLoading: true,
+        error: null,
+      })
+      const url = await getEvidenceSignedUrl(file.storagePath)
+      setPreviewImage((prev) => {
+        if (!prev || prev.name !== file.name) return prev
+        if (!url) {
+          return { ...prev, isLoading: false, error: 'Unable to load image preview.' }
+        }
+        return { ...prev, url, isLoading: false, error: null }
+      })
+      return
+    }
+
+    const url = await getEvidenceSignedUrl(file.storagePath)
     if (url) {
       window.open(url, '_blank', 'noopener,noreferrer')
     }
@@ -589,7 +640,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         key={file.name}
                         type="button"
-                        onClick={() => void handleOpenEvidence(file.storagePath)}
+                        onClick={() => void handleOpenEvidence(file)}
                         className="inline-flex items-center gap-1.5 border border-[#141312]/35 bg-[#F6F3EC] px-2.5 py-1 font-mono text-xs text-[#141312] hover:bg-[#F7D336] transition-colors cursor-pointer"
                       >
                         <svg
@@ -716,6 +767,134 @@ export const AdminDashboard: React.FC = () => {
           )}
         </section>
       </div>
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#141312]/55 p-4 backdrop-blur-[2px] animate-modal-backdrop"
+          onClick={() => setPreviewImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="evidence-preview-title"
+        >
+          <div
+            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto border-2 border-[#141312] bg-[#F6F3EC] p-5 sm:p-7 shadow-[6px_6px_0px_#141312] animate-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              aria-label="Close image preview"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center border-2 border-[#141312] bg-[#FAF7F0] text-sm font-bold text-[#141312] transition-transform hover:-translate-y-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+
+            <span className="inline-block border border-[#141312] bg-[#F7D336] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#141312]">
+              EVIDENCE PREVIEW
+            </span>
+            <h3
+              id="evidence-preview-title"
+              className="mt-2 pr-10 font-editorial text-xl sm:text-2xl font-black tracking-tight text-[#141312] break-all"
+            >
+              {previewImage.name}
+            </h3>
+            <p className="mt-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5A544D]">
+              {formatFileSize(previewImage.size)}
+            </p>
+
+            <div className="mt-4 flex h-[58vh] min-h-[220px] overflow-auto border-2 border-[#141312] bg-[#FAF7F0] p-2.5 sm:p-3">
+              {previewImage.isLoading ? (
+                <p className="m-auto font-mono text-xs font-bold uppercase tracking-wider text-[#5A544D]">
+                  Loading image...
+                </p>
+              ) : previewImage.error ? (
+                <p className="m-auto border-2 border-[#141312] bg-[#FDE4E1] px-3.5 py-2 text-xs font-bold text-[#141312]">
+                  {previewImage.error}
+                </p>
+              ) : previewImage.url ? (
+                <img
+                  src={previewImage.url}
+                  alt={previewImage.name}
+                  style={
+                    previewZoom === 1
+                      ? undefined
+                      : {
+                          height: `${Math.round(54 * previewZoom)}vh`,
+                          width: 'auto',
+                          maxWidth: 'none',
+                          maxHeight: 'none',
+                        }
+                  }
+                  className={
+                    previewZoom === 1
+                      ? 'm-auto max-h-full w-auto max-w-full object-contain'
+                      : 'm-auto object-contain'
+                  }
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              {previewImage.url ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))
+                    }
+                    disabled={previewZoom <= 0.5}
+                    aria-label="Zoom out"
+                    className="flex h-9 w-9 items-center justify-center border-2 border-[#141312] bg-[#FAF7F0] font-mono text-sm font-bold text-[#141312] shadow-[3px_3px_0px_#141312] transition-all duration-150 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom(1)}
+                    title="Reset zoom"
+                    className="h-9 min-w-[60px] border-2 border-[#141312] bg-[#FAF7F0] px-2.5 font-mono text-xs font-bold text-[#141312] shadow-[3px_3px_0px_#141312] transition-all duration-150 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] cursor-pointer"
+                  >
+                    {Math.round(previewZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))
+                    }
+                    disabled={previewZoom >= 3}
+                    aria-label="Zoom in"
+                    className="flex h-9 w-9 items-center justify-center border-2 border-[#141312] bg-[#FAF7F0] font-mono text-sm font-bold text-[#141312] shadow-[3px_3px_0px_#141312] transition-all duration-150 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                {previewImage.url && (
+                  <a
+                    href={previewImage.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="border-2 border-[#141312] bg-[#FAF7F0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#141312] shadow-[3px_3px_0px_#141312] transition-all duration-150 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312]"
+                  >
+                    Open Original ↗
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  className="border-2 border-[#141312] bg-[#EA3B28] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#141312] transition-all duration-150 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141312] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
